@@ -4,6 +4,7 @@ from langchain.prompts import PromptTemplate
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from dotenv import load_dotenv
 import os
+import time
 
 load_dotenv()
 
@@ -59,6 +60,8 @@ class Output:
 
         chat_history = "\n".join([f"Assistant: {assistant}\nUser: {user}" for user, assistant in self.conversation_history[-6:]])
         
+        retrieval_start = time.perf_counter()
+
         # Retrieve relevant documents using DeepLake's similarity search
         relevant_docs = self.db.similarity_search(user_input, k=5)
 
@@ -68,6 +71,8 @@ class Output:
 
         # Extract text content from the retrieved documents to form the context
         context = "\n\n".join([doc.page_content for doc in split_docs])
+
+        retrieval_ms = round((time.perf_counter() - retrieval_start) * 1000)
 
         print("User input: ", user_input)
         print("Relevant docs: ", len(relevant_docs))
@@ -82,7 +87,11 @@ class Output:
 
         print("chat_history: ", chat_history)
         # Run the QA chain
+        model_start = time.perf_counter()
         response = self.qa_chain({"query": formatted_prompt})
+        model_ms = round((time.perf_counter() - model_start) * 1000)
+
+        print(f"timing retrieval_ms={retrieval_ms} model_ms={model_ms} total_ms={retrieval_ms + model_ms}")
 
         
         return response['result']
